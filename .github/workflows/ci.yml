@@ -30,3 +30,45 @@ jobs:
 
       - name: Run tests with coverage gate
         run: pytest --cov=calculator --cov-fail-under=80
+
+  package:
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Create package
+        run: |
+          mkdir -p dist
+          zip dist/app-${{ github.sha }}.zip calculator.py requirements.txt
+      - name: Upload package
+        uses: actions/upload-artifact@v4
+        with:
+          name: app-package
+          path: dist/
+
+  deploy-staging:
+    needs: package
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: staging
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: app-package
+      - name: Deploy to staging (simulated)
+        run: |
+          mkdir -p /tmp/staging
+          unzip -o app-*.zip -d /tmp/staging
+          ls -l /tmp/staging
+      - name: Smoke test
+        run: |
+          cd /tmp/staging
+          python3 -c "import calculator; assert calculator.add(2, 3) == 5; print('Smoke test passed')"
+
+  deploy-production:
+    needs: deploy-staging
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - name: Deploy to production (simulated)
+        run: echo "Deploying version ${{ github.sha }} to production"
